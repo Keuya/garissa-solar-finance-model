@@ -10,8 +10,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from .assumptions import BASE, SCENARIOS
+from .assumptions import BASE, DOWNSIDE, SCENARIOS
 from .engine import build_cashflows, metrics
+from .sizing import breakeven_tariff, max_gearing
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "outputs")
 
@@ -36,12 +37,32 @@ def sensitivity_table() -> pd.DataFrame:
     return pd.DataFrame(rows, index=["low", "high"]).T
 
 
+def debt_sizing_table() -> pd.DataFrame:
+    """What a lender would size the debt at, and the tariff needed to hold a DSCR floor."""
+    rows = {}
+    for floor in (1.20, 1.30):
+        g = max_gearing(DOWNSIDE, floor)
+        rows[f"Floor {floor:.2f}x"] = {
+            "Max gearing, sized off downside": g,
+            "Base-case equity IRR at that gearing": metrics(BASE.scale(gearing=g))["Equity IRR"],
+            "Base-case min DSCR at that gearing": metrics(BASE.scale(gearing=g))["Min DSCR"],
+            "Breakeven tariff, downside at 70% gearing (USD/kWh)": breakeven_tariff(DOWNSIDE, floor),
+            "Breakeven tariff, base case at 70% gearing (USD/kWh)": breakeven_tariff(BASE, floor),
+        }
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
 
     scen = scenario_table()
     scen.to_csv(os.path.join(OUT, "scenario_summary.csv"))
     print(scen.round(3).to_string())
+
+    sizing = debt_sizing_table()
+    sizing.to_csv(os.path.join(OUT, "debt_sizing.csv"))
+    print("\nDebt sizing:")
+    print(sizing.round(3).to_string())
 
     df = build_cashflows(BASE)
     df.round(0).to_csv(os.path.join(OUT, "base_case_cashflows.csv"), index=False)

@@ -35,8 +35,9 @@ Python model extends it with a debt layer, tax, degradation and scenario logic.
 1. **The tariff is the whole story.** At $0.12/kWh the project clears every hurdle;
    recent Kenyan solar procurement has cleared well below $0.10. At $0.10 with a
    CAPEX overrun, **min DSCR falls to 0.86x — the downside case is not bankable at
-   70% gearing.** Debt would be resized off the downside, not the base case
-   (roughly 50–55% gearing to hold ≥1.20x through the downside).
+   70% gearing.** Debt would be resized off the downside, not the base case:
+   the model solves this at **about 50% gearing to hold 1.20x** through the
+   downside (46% for 1.30x). See *Debt sizing* below.
 2. **Offtaker credit.** Kenya Power payment delays are the real risk behind the
    flat USD tariff; a lender would require an escrow/letter-of-credit structure
    and would probe deemed-energy and curtailment provisions in the PPA.
@@ -61,6 +62,23 @@ Scenario definitions live in [`model/assumptions.py`](model/assumptions.py) —
 downside = P90 yield, $0.10 tariff, +15% CAPEX, +150bps debt; upside = strong
 yield, −8% CAPEX, DFI-priced debt.
 
+## Debt sizing
+
+A lender sizes debt off the downside, so the model solves for it rather than
+assuming 70% gearing. Run `python -m model.run_analysis`; results are written to
+`outputs/debt_sizing.csv`.
+
+| | DSCR floor 1.20x | DSCR floor 1.30x |
+|---|---|---|
+| Max gearing, sized off the downside | 49.7% | 45.8% |
+| Base-case equity IRR at that gearing | 21.1% | 20.2% |
+| Tariff needed in the downside at 70% gearing (USD/kWh) | 0.128 | 0.136 |
+| Tariff needed in the base case at 70% gearing (USD/kWh) | 0.095 | 0.101 |
+
+Reading it: sizing debt to the downside costs about 8 points of equity IRR
+(29.4% to 21.1%) but is what makes the structure bankable. The alternative is a
+tariff above the $0.12 in the PPA, which is why the tariff is the whole story.
+
 ## Need a project-specific model review?
 
 This repository is a public, simplified model. For a live solar, BESS or private-power project, Felix Keuya provides fixed-scope financial model review, debt-sizing and downside analysis for developers, investors and advisers working across African power markets.
@@ -73,7 +91,8 @@ This repository is a public, simplified model. For a live solar, BESS or private
 
 ```bash
 pip install -r requirements.txt
-python -m model.run_analysis
+python -m model.run_analysis   # scenarios, sensitivities, debt sizing, charts
+python -m pytest tests -q      # checks the model reproduces the figures above
 ```
 
 Outputs land in `outputs/`: scenario summary, full base-case cashflow ledger,
@@ -84,7 +103,9 @@ DSCR profile and equity-IRR tornado.
 ```
 model/assumptions.py   # every input, with source + scenario definitions
 model/engine.py        # cashflows, debt schedule, tax, IRR/DSCR/LLCR/LCOE
-model/run_analysis.py  # scenarios, sensitivities, charts
+model/sizing.py        # max gearing and breakeven tariff for a DSCR floor
+model/run_analysis.py  # scenarios, sensitivities, debt sizing, charts
+tests/                 # reproduces headline results, debt repayment, sizing
 outputs/               # generated CSVs and charts
 ```
 
